@@ -18,6 +18,8 @@ mediaStore.migrateExistingBase64({ db, vault });
 
 const contactScope = new (require('node:async_hooks').AsyncLocalStorage)();
 const app = express();
+const siteAuth = require('./site-auth');
+siteAuth.mount(app, db, () => rawSetting('mcpToken', ''));
 require('./theater-routes').mountReader(app, db);
 app.use(cors());
 
@@ -2016,6 +2018,10 @@ require('./music-pro-routes')(app, {
 });
 apiEngine.registerRoutes(app);
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 ClouDrift 后端已就绪: http://localhost:${PORT} (已开放局域网/云端访问)`);
+const server = siteAuth.listen(app, PORT);
+
+server.once('listening', () => {
+    const protocol = process.env.CLOUDRIFT_TLS_CERT ? 'https' : 'http';
+    const { port } = server.address();
+    console.log(`🚀 ClouDrift 后端已就绪：${protocol}://localhost:${port}`);
 });

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>ClouDrift 云隙 · 登录</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                   "Microsoft YaHei", sans-serif;
+      color: #f6eddf;
+      background: #1c1b1d;
+      --muted: #c8bbae;
+      --gold: #efc996;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      padding: max(20px, env(safe-area-inset-top)) 18px
+               max(20px, env(safe-area-inset-bottom));
+      background:
+        radial-gradient(ellipse at 48% 28%, #423c37 0, transparent 58%),
+        linear-gradient(145deg, #292628, #19191c 78%);
+    }
+
+    main {
+      width: min(100%, 410px);
+      padding: 14px 14px 30px;
+      border: 1px solid #564d45;
+      border-radius: 24px;
+      background: linear-gradient(155deg, #332e2a, #262323 72%);
+      box-shadow: 0 22px 68px #0c0a0c66, inset 0 1px #ffffff0d;
+    }
+
+    /* 一扇夜窗。图层从近到远依次是山脊、月亮、星星和天空。 */
+    .window {
+      height: clamp(98px, 16vh, 144px);
+      overflow: hidden;
+      position: relative;
+      border: 1px solid #776957;
+      border-radius: 13px 13px 5px 5px;
+      background:
+        radial-gradient(ellipse 80% 65% at 90% 118%, #363e43 98%, transparent 100%),
+        radial-gradient(ellipse 80% 76% at 8% 122%, #555458 98%, transparent 100%),
+        radial-gradient(circle at 74% 34%, #ffe6b6 0 12px, #f0cc94 12.5px, transparent 13.5px),
+        radial-gradient(circle at 74% 34%, #efc68e38, transparent 24%),
+        radial-gradient(circle at 17% 28%, #efe0cb 0 1px, transparent 1.5px),
+        radial-gradient(circle at 38% 16%, #e7d7c4 0 .7px, transparent 1.2px),
+        radial-gradient(circle at 49% 42%, #e7d7c4 0 1px, transparent 1.5px),
+        radial-gradient(circle at 87% 18%, #efe0cb 0 .8px, transparent 1.3px),
+        linear-gradient(172deg, #303946 3%, #56545c 57%, #ab8872);
+    }
+
+    .window::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 4px;
+      background: #b69a79;
+      box-shadow: 0 -1px #ead5b44a;
+    }
+
+    .content { padding: 0 clamp(8px, 4vw, 22px); }
+
+    h1 {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin: 25px 0 22px;
+      font: 500 clamp(34px, 8vw, 42px)/1.05 Georgia, "Times New Roman", serif;
+      letter-spacing: -.055em;
+    }
+
+    h1 small {
+      font: 400 14px/1.2 "Songti SC", "STSong", "SimSun", serif;
+      letter-spacing: .16em;
+      color: var(--muted);
+    }
+
+    .hint { color:var(--muted); font-size:13px; line-height:1.6; }
+    .password-wrap { position:relative; }
+    .password-wrap input { padding-right:65px; }
+    .password-wrap button { position:absolute; right:3px; top:2px; min-height:44px; width:58px; background:transparent; color:var(--gold); border:0; font-size:13px; }
+    .remember { margin-top:16px; }
+    .remember input { width:auto; min-height:0; }
+    .field + .field { margin-top: 16px; }
+
+    label {
+      display: block;
+      margin: 0 0 7px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    input, button, .return-link { font: inherit; }
+
+    input {
+      width: 100%;
+      min-height: 48px;
+      padding: 11px 14px;
+      border: 1px solid #665a50;
+      border-radius: 10px;
+      background: #211f1e;
+      color: #fff8ed;
+      font-size: 16px;
+    }
+
+    button, .return-link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 48px;
+      border-radius: 11px;
+      font-weight: 650;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .primary {
+      border: 1px solid #f2d4ac;
+      background: linear-gradient(#f1d2aa, #e7bc89);
+      color: #30251c;
+    }
+
+    form > .primary { margin-top: 24px; }
+
+    .secondary {
+      margin-top: 12px;
+      border: 1px solid #665a50;
+      background: transparent;
+      color: #e3d5c4;
+    }
+
+    :is(input, button, a):focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 3px;
+    }
+
+    button:active, .return-link:active { transform: translateY(1px); }
+
+    .error {
+      margin: 0 0 18px;
+      padding-left: 11px;
+      border-left: 2px solid #e6ab81;
+      color: #f4c5a0;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .error:empty { display: none; }
+
+    @media (max-height: 620px) {
+      .window { height: 64px; }
+      h1 { margin: 16px 0; }
+      main { padding-bottom: 20px; }
+    }
+  </style>
+</head>
+
+<body>
+  <main aria-labelledby="brand">
+    <div class="window" aria-hidden="true"></div>
+
+    <div class="content">
+      <h1 id="brand">ClouDrift <small>云隙</small></h1>
+      <p class="error" role="alert"><!--message--></p>
+
+      <form method="post" action="/login" LOGIN_HIDDEN>
+        <p class="hint">LOGIN_HINT</p>
+        <div class="field">
+          <label for="user">账号</label>
+          <input id="user" name="username" type="text"
+                 autocomplete="username" autocapitalize="none"
+                 spellcheck="false" required>
+        </div>
+
+        <div class="field">
+          <label for="password">密码</label>
+          <div class="password-wrap"><input id="password" name="password" type="password"
+                 autocomplete="current-password" required><button type="button" aria-controls="password" aria-pressed="false" hidden>显示</button></div>
+        </div>
+
+        <label class="remember"><input type="checkbox" name="remember" checked> 记住登录</label>
+        <button type="submit" class="primary">登录自习室</button>
+      </form>
+
+      <section aria-label="当前登录设备" ACCOUNT_HIDDEN>
+        <h2>ACCOUNT_TITLE</h2>
+        <form method="post" action="/account">
+          <div class="field" CURRENT_HIDDEN><label for="current">当前密码</label><div class="password-wrap"><input id="current" type="password" name="current" autocomplete="current-password" CURRENT_REQUIRED><button type="button" aria-controls="current" aria-pressed="false" hidden>显示</button></div></div>
+          <div class="field"><label for="name">登录账号</label><input id="name" name="username" value="ACCOUNT_VALUE" maxlength="100" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+          <div class="field"><label for="newpass">PASSWORD_HINT</label><div class="password-wrap"><input id="newpass" type="password" name="password" minlength="12" maxlength="256" autocomplete="new-password" PASSWORD_REQUIRED><button type="button" aria-controls="newpass" aria-pressed="false" hidden>显示</button></div></div>
+          <div class="field"><label for="confirm">确认新密码</label><div class="password-wrap"><input id="confirm" type="password" name="confirm" autocomplete="new-password"><button type="button" aria-controls="confirm" aria-pressed="false" hidden>显示</button></div></div>
+          <div class="field" CODE_HIDDEN><label for="code">首次设置码（见服务启动日志）</label><input id="code" name="code" autocomplete="one-time-code" CODE_REQUIRED></div>
+          <button type="submit" class="primary">保存并进入自习室</button>
+        </form>
+        <a RETURN_HIDDEN class="return-link secondary" href="/">回到自习室</a>
+        <form method="post" action="/logout">
+          <button type="submit" class="secondary">退出这台设备</button>
+        </form>
+      </section>
+    </div>
+  </main>
+  <script>
+    for (const button of document.querySelectorAll('.password-wrap button')) {
+      const input = document.getElementById(button.getAttribute('aria-controls'));
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        button.textContent = show ? '隐藏' : '显示';
+        button.setAttribute('aria-pressed', String(show));
+      });
+    }
+    document.querySelector('form[action="/account"]').addEventListener('submit', event => {
+      const password = document.getElementById('newpass');
+      if (password.value !== document.getElementById('confirm').value) {
+        event.preventDefault();
+        window.alert('两次输入的新密码不同，请重新核对。');
+        document.getElementById('confirm').focus();
+        return;
+      }
+      if (!window.confirm('确认保存登录账号和密码？保存后，本机继续登录，其他设备需重新登录。'))
+        event.preventDefault();
+    });
+  </script>
+</body>
+</html>
