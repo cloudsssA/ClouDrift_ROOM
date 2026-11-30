@@ -463,6 +463,7 @@
             .workspace.reader-open .reader-container { display: flex; order: 3; }
             .workspace.reader-open .right-panel { order: 4; }
         }
+
         @media (max-width: 768px) {
             input, textarea, select, #commDrawer .im-input { font-size: 16px !important; }
             .top-bar { justify-content: center; }
@@ -802,11 +803,34 @@
             #topBar .topbar-menu-text { display: none; }
             #topBar .topbar-menu-btn { padding: 5px 10px !important; font-size: 13.5px !important; }
         }
+        /* 📱 苹果桌面全屏模式：单变量精调卡位（想微调高度只改下面这一个数字！） */
+        :root {
+            --ios-pwa-offset: 28px;
+        }
+        @media (display-mode: standalone) {
+            #topBar {
+                margin-top: var(--ios-pwa-offset) !important;
+            }
+            .comm-toast-banner {
+                top: calc(max(54px, env(safe-area-inset-top)) + var(--ios-pwa-offset)) !important;
+            }
+        }
+        html.ios-pwa #topBar {
+            margin-top: var(--ios-pwa-offset) !important;
+        }
+        html.ios-pwa .comm-toast-banner {
+            top: calc(max(54px, env(safe-area-inset-top)) + var(--ios-pwa-offset)) !important;
+        }
     </style>
 <link rel="stylesheet" href="/pet/pet.css">
     <link rel="stylesheet" href="/theater/theater.css?v=2">
     <script defer src="/worldbooks-ui.js"></script>
     <script defer src="/theater/theater-ui.js?v=2"></script>
+    <script>
+        if (window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) {
+            document.documentElement.classList.add('ios-pwa');
+        }
+    </script>
 </head>
 <body>
     <!-- 🖼️ 全屏自定义壁纸层 -->
