@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<title>ClouDrift — A light among the clouds</title>
+<defs>
+ <linearGradient id="sky" x2="0.85" y2="1"><stop stop-color="#202e4c"/><stop offset=".55" stop-color="#465b82"/><stop offset="1" stop-color="#8595b5"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#ffd9a0" stop-opacity=".25"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></radialGradient>
+ <linearGradient id="glass" x2=".25" y2="1"><stop stop-color="#fff3ce"/><stop offset=".55" stop-color="#f5d69a"/><stop offset="1" stop-color="#dba878"/></linearGradient>
+ <linearGradient id="cloud" x2=".15" y2="1"><stop stop-color="#fffaf0"/><stop offset=".48" stop-color="#e8edf5"/><stop offset="1" stop-color="#acbed8"/></linearGradient>
+ <linearGradient id="ribbon"><stop stop-color="#b4c5df" stop-opacity=".2"/><stop offset=".45" stop-color="#eef2fa"/><stop offset="1" stop-color="#e8cfab"/></linearGradient>
+ <radialGradient id="bounce"><stop stop-color="#ffe2a7" stop-opacity=".5"/><stop offset="1" stop-color="#ffe2a7" stop-opacity="0"/></radialGradient>
+ <clipPath id="clip"><path d="M61 179 C43 178 37 160 47 146 C54 136 66 132 78 134 C84 115 105 108 122 119 C135 106 155 112 165 129 C187 120 207 135 209 151 C212 168 198 180 180 181 C143 185 102 170 61 179Z"/></clipPath>
+</defs>
+<rect width="256" height="256" fill="url(#sky)"/>
+<g transform="translate(128 0) scale(1.10) translate(-128 -25)">
+<circle cx="128" cy="105" r="87" fill="url(#halo)"/>
+<path d="M65 57 A13 13 0 1 0 80 74 A13 13 0 0 1 65 57Z" fill="#ecdbb8"/>
+<circle cx="190" cy="60" r="2" fill="#f4e5ca"/><circle cx="201" cy="92" r="1.25" fill="#d9e4f2" opacity=".75"/>
+<path d="M89 144 V87 A39 39 0 0 1 167 87 V144Z" fill="#17263e" opacity=".25" transform="translate(0 4)"/>
+<path d="M92 145 V87 A36 36 0 0 1 164 87 V145Z" fill="#293b58" stroke="#9aabbe" stroke-width="1.2"/>
+<path d="M98 143 V87 A30 30 0 0 1 158 87 V143Z" fill="url(#glass)"/>
+<path d="M128 57 V143 M98 96 H158" stroke="#34445b" stroke-width="4"/>
+<path d="M101 87 A27 27 0 0 1 155 87" fill="none" stroke="#fff6df" stroke-width="1.2" opacity=".85"/>
+<path d="M61 179 C43 178 37 160 47 146 C54 136 66 132 78 134 C84 115 105 108 122 119 C135 106 155 112 165 129 C187 120 207 135 209 151 C212 168 198 180 180 181 C143 185 102 170 61 179Z" fill="#1c2c4b" opacity=".19" transform="translate(0 5)"/>
+<path d="M61 179 C43 178 37 160 47 146 C54 136 66 132 78 134 C84 115 105 108 122 119 C135 106 155 112 165 129 C187 120 207 135 209 151 C212 168 198 180 180 181 C143 185 102 170 61 179Z" fill="url(#cloud)"/>
+<ellipse cx="128" cy="120" rx="57" ry="34" fill="url(#bounce)" clip-path="url(#clip)"/>
+<path d="M51 160 C85 138 120 173 157 160 C175 154 189 146 201 145" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.5" stroke-linecap="round"/>
+<path d="M38 192 C82 169 121 210 174 190 C192 183 207 175 218 163" fill="none" stroke="url(#ribbon)" stroke-width="4" stroke-linecap="round"/>
+<path d="M74 207 C107 196 143 221 186 201" fill="none" stroke="#dce6f3" stroke-opacity=".65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<g fill="#f5ead5">
+ <circle cx="62" cy="224" r="2.1"/>
+ <text x="128" y="231" text-anchor="middle" font-family="Georgia, Times New Roman, serif" font-size="23" letter-spacing="0.7">ClouDrift</text>
+ <circle cx="194" cy="224" r="2.1"/>
+</g>
+</svg>

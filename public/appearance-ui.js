@@ -125,6 +125,57 @@
             #appearanceModal input[type="range"] {
                 height: 24px; margin-top: auto !important;
             }
+            /* 5. 📱 手机端精修四合一：长路径防出框 + 日期框防撑破 + 浅色反色 + 构图完成按钮防隐身 */
+            /* (1) 修复角色卡「一人一库物理隔离」超长路径戳出绿框 & 下拉箭头黑底隐身 */
+            .modal-box {
+                color-scheme: dark;
+            }
+            #characterModal .modal-box {
+                overflow-x: hidden !important;
+            }
+            #characterModal .settings-section-box,
+            #characterModal .settings-section-box div,
+            #characterModal code {
+                min-width: 0 !important;
+                max-width: 100% !important;
+                white-space: normal !important;
+                overflow-wrap: anywhere !important;
+                word-break: break-word !important;
+            }
+
+            /* (2) 修复「倒计时目标」日期框在 iPhone 上撑破右侧毛玻璃卡片 */
+            #deskWidgetsMount .glass-card {
+                overflow: hidden !important;
+                max-width: 100% !important;
+            }
+            #deskWidgetsMount .glass-card div {
+                min-width: 0 !important;
+                max-width: 100% !important;
+            }
+            #deskWidgetsMount input:not([type="checkbox"]) {
+                min-width: 0 !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+            }
+            #deskWidgetsMount input[type="date"] {
+                flex: 1 1 0 !important;
+                width: 100% !important;
+                -webkit-appearance: none !important;
+                appearance: none !important;
+                min-height: 36px !important;
+            }
+
+            /* (3) 修复「共享留声机」耳机按钮在浅色毛玻璃卡片上淡黄字看不清 */
+            .vinyl-top-bar button:not([onclick*="openPlaylistModal"]):not([onclick*="openSongModal"]) {
+                color: var(--toast-color) !important;
+                border-color: var(--accent) !important;
+                background: var(--card-subtle) !important;
+            }
+
+            /* (4) 修复相框构图「✓ 完成」按钮在浅色主题强调色下白底白字隐身 */
+            .vpro-framing-btn.done {
+                color: var(--text-on-accent, #ffffff) !important;
+            }
         `;
         document.head.appendChild(style);
     }
