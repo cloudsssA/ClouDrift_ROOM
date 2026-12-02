@@ -184,7 +184,7 @@
             #commDrawer.dragging .im-header { cursor: grabbing; }
             #commDrawer .im-contact { gap: calc(9px * var(--chat-scale)); min-width: 0; flex: 1; }
             #commDrawer .im-contact > div:last-child { min-width: 0; }
-            #commDrawer .im-avatar { width: calc(36px * var(--chat-scale)); height: calc(36px * var(--chat-scale)); font-size: calc(14px * var(--chat-scale)); }
+            #commDrawer .im-avatar { width: calc(43px * var(--chat-scale)); height: calc(43px * var(--chat-scale)); font-size: calc(15px * var(--chat-scale)); }
             #commDrawer .im-name { font-size: calc(14px * var(--chat-scale)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
             #commDrawer .im-sub { font-size: calc(11px * var(--chat-scale)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
             #commDrawer .im-actions button[onclick*="openClearChatModal"] { display: none !important; }
@@ -200,7 +200,7 @@
 
             #commDrawer .im-messages { padding: calc(14px * var(--chat-scale)); gap: calc(11px * var(--chat-scale)); }
             #commDrawer .im-bubble-row { gap: calc(7px * var(--chat-scale)); }
-            #commDrawer .bubble-avatar { width: calc(28px * var(--chat-scale)); height: calc(28px * var(--chat-scale)); font-size: calc(11px * var(--chat-scale)); }
+            #commDrawer .bubble-avatar { width: calc(38px * var(--chat-scale)); height: calc(38px * var(--chat-scale)); font-size: calc(13px * var(--chat-scale)); }
             #commDrawer .im-bubble { max-width: 78%; padding: calc(9px * var(--chat-scale)) calc(13.5px * var(--chat-scale)); font-size: calc(14px * var(--chat-scale)); line-height: 1.48; }
             #commDrawer .im-bubble-row.user .im-bubble {
                 background: var(--chat-user-bubble) !important; color: var(--chat-user-text) !important;
@@ -227,7 +227,7 @@
 
             .chat-resize-handle { position: absolute; width: 22px; height: 22px; z-index: 35; touch-action: none; display: flex; align-items: center; justify-content: center; }
             .chat-resize-handle::after { content: ''; width: 9px; height: 9px; border: 2px solid transparent; border-radius: 2px; transition: border-color 0.18s, transform 0.18s; }
-            .chat-resize-handle:hover::after { border-color: rgba(254, 243, 199, 0.7); }
+            #commDrawer:not(.adjust-mode) .chat-resize-handle { display: none; pointer-events: none; }
             #commDrawer.adjust-mode .chat-resize-handle { width: 30px; height: 30px; }
             #commDrawer.adjust-mode .chat-resize-handle::after { width: 12px; height: 12px; border-color: var(--accent, #d97706); box-shadow: 0 0 10px rgba(217, 119, 6, 0.65); }
             .chat-resize-handle.nw { top: 0; left: 0; cursor: nwse-resize; }
@@ -538,6 +538,7 @@
         };
         header.addEventListener('pointerup', finishHeaderDrag);
         header.addEventListener('pointercancel', finishHeaderDrag);
+        header.addEventListener('lostpointercapture', finishHeaderDrag);
 
         const corners = ['nw', 'ne', 'sw', 'se'];
         for (const corner of corners) {
@@ -549,7 +550,7 @@
             let rStartX = 0, rStartY = 0, rStartW = 0, rStartH = 0, rStartL = 0, rStartT = 0, rAnchorR = 0, rAnchorB = 0;
 
             handle.addEventListener('pointerdown', (e) => {
-                if (e.button !== 0 && e.pointerType === 'mouse') return;
+                if (!adjustMode || (e.button !== 0 && e.pointerType === 'mouse')) return;
                 e.preventDefault(); e.stopPropagation();
                 const rect = drawer.getBoundingClientRect();
                 resizing = true;
@@ -580,10 +581,14 @@
             };
             handle.addEventListener('pointerup', finishResize);
             handle.addEventListener('pointercancel', finishResize);
+            handle.addEventListener('lostpointercapture', finishResize);
             drawer.appendChild(handle);
         }
 
         window.addEventListener('resize', () => applyDrawerGeometry(drawerGeom, false));
+        window.addEventListener('storage', e => {
+            if (e.key === DRAWER_GEOM_KEY && !drawer.classList.contains('dragging') && !drawer.classList.contains('resizing')) restoreDrawerGeometry();
+        });
         restoreDrawerGeometry();
     }
 

@@ -1,6 +1,6 @@
 {
   "name": "cloudrift",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "ClouDrift — 本地优先、iOS 美学灵感驱动的 AI 虚拟陪伴自习室（支持独立模式与标准 MCP 三协议外接）",
   "main": "index.js",
   "scripts": {
@@ -13,6 +13,7 @@
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
-    "openai": "^7.62.0"
+    "openai": "^7.62.0",
+    "pdf-lib": "1.17.1"
   }
 }

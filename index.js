@@ -31,7 +31,14 @@ app.use(compression({
     }
 }));
 
+const diagnosticsR11 = require('./diagnostics-r11');
+app.use(diagnosticsR11.middleware);
 app.use(express.json({ limit: '25mb' }));
+diagnosticsR11.mount(app);
+require('./notebook-native-r13')(app);
+require('./notebook-fonts-r13')(app);
+require('./notebook-stickers-r14')(app);
+const parseCommSegmentsR13 = require('./chat-pro-routes').parseReplyIntoSegments;
 
 // 上传的图片/音频走 30 天浏览器强缓存（因为带内容哈希，换图自动换链接，旧图 0ms 秒开！）
 app.use('/uploads', express.static(mediaStore.UPLOAD_DIR, { maxAge: '30d', immutable: true }));
@@ -131,9 +138,9 @@ function sanitizeCharVoiceOverride(raw) {
 function extractMemoTag(rawText) {
     const s = String(rawText || '');
     const m = s.match(/<memo>([\s\S]*?)<\/memo>/i);
-    if (m && m[1]) return m[1].trim();
+    if (m && m[1]) return Array.from(m[1].trim()).slice(0, 300).join('');
     const unclosed = s.match(/<memo>([\s\S]*)$/i);
-    if (unclosed && unclosed[1]) return unclosed[1].trim();
+    if (unclosed && unclosed[1]) return Array.from(unclosed[1].trim()).slice(0, 300).join('');
     return '';
 }
 
@@ -270,16 +277,16 @@ function getMemoryCount(charKey = getActiveCharKey()) {
     return vault.getMemoryCount(charKey);
 }
 
-function pushMemory(eventType, role, content, charKey = getActiveCharKey(), expectedEpoch = null) {
+function pushMemory(eventType, role, content, charKey = getActiveCharKey(), expectedEpoch = null, turnId = '') {
     if (expectedEpoch !== null && getMemoryEpoch(charKey) !== expectedEpoch) {
         console.log(`🛡️ 拦截过期异步记忆回写 [${charKey}] (${eventType})，因记忆已被重置`);
         return false;
     }
     const clean = String(content || '').trim();
     if (!clean) return false;
-    vault.getMemoryDb(charKey)
-        .prepare('INSERT INTO memory_events (char_key, event_type, role, content) VALUES (?, ?, ?, ?)')
-        .run(charKey, eventType, role, clean);
+    const mem = vault.getMemoryDb(charKey);
+    if(turnId){require('./chat-pro-routes').ensureTurnSchema(mem);mem.prepare('INSERT INTO memory_events (char_key,event_type,role,content,turn_id) VALUES (?,?,?,?,?)').run(charKey,eventType,role,clean,turnId);}
+    else mem.prepare('INSERT INTO memory_events (char_key,event_type,role,content) VALUES (?,?,?,?)').run(charKey,eventType,role,clean);
 
     // 便利贴、划线批注、切歌审批、专注提醒等全站互动完成一轮时，同步计入备忘录自动维护周期
     if (role === 'assistant') {
@@ -460,6 +467,7 @@ async function generateHighlightAIComment({ highlightId, bookId, bookTitleFallba
 }
 
 const contacts = require('./contacts')(app, vault, getActiveCharKey, getSetting, db, userScopes);
+const notebookStore = require('./notebook-routes')(app, db, contacts, mediaStore);
 const contactName = contacts.name;
 function contactPrompt(key, vars) {
     return presets.getPrompt(key, vars, contactScope.getStore()?.prompts);
@@ -999,11 +1007,12 @@ app.post('/api/focus/decision', async (req, res) => {
             memoryUserLine = `（动作·动摇后继续专注）打开放弃确认框后最终选择继续坚持专注（原定${totalMinutes}分钟，已坚持${elapsedMinutes}分钟）`;
         }
 
-        const messages = buildOrderedMessages(`${promptText}\n\n${roomContext}`, history, eventPrompt);
+        const splitEnabled = getBoolSetting('chatSplitEnabled', true);
+        const splitRule = splitEnabled ? `\n\n${contactPrompt('chatSplitPrompt', { char: charName, user: userName })}` : '';
+        const messages = buildOrderedMessages(`${promptText}${splitRule}\n\n${roomContext}`, history, eventPrompt);
         const response = await openai.chat.completions.create({ model: getModelName(), messages });
 
         const replyText = cleanAIOutput(response.choices[0].message.content, charName);
-        const splitEnabled = getBoolSetting('chatSplitEnabled', true);
         const rawPieces = splitEnabled
             ? replyText.split(/\s*\$\s*|\r?\n+/).map(s => s.trim()).filter(Boolean)
             : [replyText];
@@ -1077,7 +1086,41 @@ app.post('/api/chat', async (req, res) => {
         currentSong = '', deskSummary = ''
     } = req.body;
 
-    const text = String(content).trim();
+    let text = String(content).trim();
+    let notebookShare = null;
+    if (req.body.notebookShare != null) {
+        try {
+            const share = req.body.notebookShare, key = getActiveCharKey();
+            if (share?.requestId != null && !/^[a-f0-9]{32}$/.test(share.requestId)) throw Error('无效分享编号');
+            if (share?.requestId && res.locals.siteSession?.signedIn) {
+                const existing = diagnosticsR11.duplicate(share.requestId);
+                if (existing) {
+                    res.locals.r12Duplicate = true;
+                    const old = existing.share;
+                    if (old.charKey !== key || old.bookId !== share.bookId || old.pageId !== share.pageId || old.mode !== share.mode) return res.sendStatus(409);
+                    return res.status(202).json({success:true,accepted:true,shareId:old.id,state:old.state});
+                }
+            }
+            if (!res.locals.siteSession?.signedIn) return res.sendStatus(401);
+            if (getBoolSetting('soloMode', false)) throw Error('单人模式不可分享');
+            if (!share || !['summary','both','image'].includes(share.mode) || typeof share.bookId !== 'string' || typeof share.pageId !== 'string') throw Error('无效的分享参数');
+            const actor = {type:'role',id:key};
+            const page = notebookStore.readPage(share.bookId,share.pageId,actor);
+            const pageNumber = notebookStore.pageIds(share.bookId,actor).findIndex(p=>p.id===share.pageId)+1;
+            if (pageNumber < 1 || page.rev !== share.revision) throw Error('纸页已更新，请重新分享');
+            if (text.length > 18000 || audioData) throw Error('分享素材格式或长度不正确');
+            if (share.mode === 'summary' && imageData) throw Error('摘要模式不能附带图片');
+            if (share.mode !== 'summary' && (typeof imageData !== 'string' || imageData.length > 8000000 || !/^data:image\/png;base64,[a-z0-9+/=]+$/i.test(imageData))) throw Error('整页图片格式或大小不正确');
+            if (share.mode !== 'summary' && getSetting('mode','standalone') === 'mcp') throw Error('MCP 图片分享暂未支持，请选择素材摘要');
+            if (share.mode === 'image' && text) throw Error('仅图片模式不能附带摘要');
+            notebookShare = {id:share.requestId || req.r11RequestId,title:String(page.settings.name),page:pageNumber,mode:share.mode,target:String(contacts.name(key)||key),bookId:share.bookId,pageId:share.pageId};
+            text = `我想与你共读《${notebookShare.title}》第 ${pageNumber} 页，请自然回应这一页。` + (share.mode === 'image' ? '请查看附带的整页图片。' : '\n页面素材摘要（未对笔迹或图片进行识别）：\n' + (text || '（空白页）'));
+            if (share.mode === 'both') text += '\n另附整页图片，可结合实际画面理解。';
+            diagnosticsR11.begin(req,res,{...notebookShare,charKey:key,text,visualExpected:Boolean(imageData)});
+        } catch (error) {
+            return res.status(400).json({success:false,message:error.status ? '笔记本不存在或角色没有阅读权限' : error.message});
+        }
+    }
     if (!text && !imageData && !audioData) {
         return res.status(400).json({ success: false, message: '消息、图片或语音不能全为空' });
     }
@@ -1085,14 +1128,29 @@ app.post('/api/chat', async (req, res) => {
     const charKey = getActiveCharKey();
     const reqEpoch = getMemoryEpoch(charKey);
     const memDb = vault.getMemoryDb(charKey);
-    const savedUserImageUrl = imageData ? mediaStore.persistMedia(imageData, 'chat_img') : '';
-    const savedUserAudioUrl = audioData ? mediaStore.persistMedia(audioData, 'chat_aud') : '';
-    const storedUserContent = (savedUserImageUrl || savedUserAudioUrl)
-        ? JSON.stringify({ __mm: 1, text, imageData: savedUserImageUrl, audioData: savedUserAudioUrl })
+    const notebookTurnId = notebookShare ? 'notebook_'+notebookShare.id : '';
+    if(notebookTurnId)require('./chat-pro-routes').ensureTurnSchema(memDb);
+    let savedUserImageUrl, savedUserAudioUrl;
+    try {
+        savedUserImageUrl = imageData ? mediaStore.persistMedia(imageData, 'chat_img') : '';
+        savedUserAudioUrl = audioData ? mediaStore.persistMedia(audioData, 'chat_aud') : '';
+    } catch (error) {
+        if (notebookShare) diagnosticsR11.update(res,'failed',{error:diagnosticsR11.errorMeta(error)});
+        return res.status(400).json({success:false,message:'媒体保存失败'});
+    }
+    const storedUserContent = (savedUserImageUrl || savedUserAudioUrl || notebookShare)
+        ? JSON.stringify({ __mm: 1, text, imageData: savedUserImageUrl, audioData: savedUserAudioUrl, ...(notebookShare ? {notebookShare} : {}) })
         : text;
+    if (notebookShare) res.locals.r11Share.image = savedUserImageUrl;
 
-    const userInfo = memDb.prepare('INSERT INTO chat_messages (char_key, role, content) VALUES (?, ?, ?)').run(charKey, 'user', storedUserContent);
+    let userInfo;
+    try { userInfo = notebookTurnId ? memDb.prepare('INSERT INTO chat_messages (char_key,role,content,turn_id) VALUES (?,?,?,?)').run(charKey,'user',storedUserContent,notebookTurnId) : memDb.prepare('INSERT INTO chat_messages (char_key, role, content) VALUES (?, ?, ?)').run(charKey, 'user', storedUserContent); }
+    catch(error) { if(notebookShare) diagnosticsR11.update(res,'failed',{error:diagnosticsR11.errorMeta(error)});return res.status(500).json({success:false,message:'通讯消息保存失败'}); }
     const userMsg = { id: userInfo.lastInsertRowid, role: 'user', content: storedUserContent };
+    if (notebookShare) {
+        res.locals.r11Share.messageId = Number(userMsg.id);
+        if (req.body.notebookShare.requestId && !res.destroyed) res.status(202).json({success:true,accepted:true,shareId:notebookShare.id,state:'processing'});
+    }
 
     const memorySummaryParts = [];
     if (imageData) memorySummaryParts.push('[发送了一张图片]');
@@ -1102,9 +1160,17 @@ app.post('/api/chat', async (req, res) => {
 
     const mode = getSetting('mode', 'standalone');
     if (mode === 'mcp') {
-        db.prepare('INSERT INTO pending_events (event_type, payload) VALUES (?, ?)')
-            .run('chat_message', JSON.stringify({ messageId: userMsg.id, charKey, userProfile:userScopes.context(charKey), content: text, hasImage: Boolean(imageData), hasAudio: Boolean(audioData) }));
-        pushMemory('chat', 'user', memorySummaryLine, charKey, reqEpoch);
+        try {
+            db.prepare('INSERT INTO pending_events (event_type, payload) VALUES (?, ?)')
+                .run('chat_message', JSON.stringify({ messageId: userMsg.id, charKey, userProfile:userScopes.context(charKey), content: text, hasImage: Boolean(imageData), hasAudio: Boolean(audioData) }));
+            pushMemory('chat', 'user', memorySummaryLine, charKey, reqEpoch);
+        } catch(error) {
+            if(notebookShare) diagnosticsR11.update(res,'failed',{error:diagnosticsR11.errorMeta(error)});
+            if(!res.headersSent&&!res.destroyed) res.status(500).json({success:false,message:'MCP 入队或记忆写入异常，请核对通讯'});
+            return;
+        }
+        if (notebookShare) diagnosticsR11.update(res,'mcp_queued',{memorySaved:true});
+        if (res.headersSent || res.destroyed) return;
         return res.json({
             success: true, pending: true, userMsg,
             replyMsg: { role: 'assistant', content: '（已发往外部 MCP 框架，等待对方回复…）' }
@@ -1139,68 +1205,65 @@ app.post('/api/chat', async (req, res) => {
             }
             parts.push({
                 type: 'text',
-                text: '（系统隐式指令：请在你的自然回复最后，附带一行 <memo>极简客观概括你刚看到的图片或听到的语音内容，不超过35字</memo>，系统会自动剥离它作为你的记忆，不要向用户提及此标签）'
+                text: notebookShare ? '（系统隐式指令：自然回应后附带 <memo>客观记录这次日记页的可辨认文字、主要图案及布局，最多300字；不确定之处不猜测</memo>。这是下轮对话的视觉记忆，不要向用户提及标签。）' : '（系统隐式指令：请在你的自然回复最后，附带一行 <memo>客观概括你刚看到的图片或听到的语音内容，保留文字、主体和重要细节，不超过300字，不确定之处不猜测</memo>，系统会自动剥离它作为你的记忆，不要向用户提及此标签）'
             });
             currentUserContent = parts;
         }
 
-        const messages = buildOrderedMessages(`${promptText}\n\n${roomContext}`, history, currentUserContent);
+        const splitNotebook = Boolean(notebookShare && getBoolSetting('chatSplitEnabled', true));
+        const splitRule = splitNotebook ? `\n\n${contactPrompt('chatSplitPrompt', { char: charName, user: userName })}` : '';
+        const messages = buildOrderedMessages(`${promptText}${splitRule}\n\n${roomContext}`, history, currentUserContent);
         const response = await openai.chat.completions.create({ model: getModelName(), messages });
 
         const rawReply = response.choices[0].message.content;
         const extractedMemo = hasDirectMedia ? extractMemoTag(rawReply) : '';
-        const rawVoiceChunk = getBoolSetting('voiceEnabled', false) ? tts.extractVoiceText(rawReply) : '';
+        if (notebookShare) res.locals.r11Share.visualMemo = String(extractedMemo || '').slice(0,500);
+        const voiceEnabledR13 = getBoolSetting('voiceEnabled', false);
         const replyText = cleanAIOutput(rawReply, charName);
-
-        let replyAudioData = '';
-        let ttsWarning = '';
-        if (rawVoiceChunk && getSetting('ttsApiKey', '').trim()) {
-            try {
-                const synth = await tts.synthesizeSpeech({
-                    text: rawVoiceChunk,
-                    baseURL: getSetting('ttsBaseURL', tts.DEFAULT_TTS_BASE_URL),
-                    apiKey: getSetting('ttsApiKey', ''),
-                    groupId: getSetting('ttsGroupId', ''),
-                    model: getSetting('ttsModel', tts.DEFAULT_TTS_MODEL),
-                    voiceId: getSetting('voiceId', tts.DEFAULT_VOICE_ID),
-                    speed: getSetting('voiceSpeed', '1.0')
-                });
-                replyAudioData = synth.audioData || '';
-            } catch (ttsErr) {
-                console.warn('⚠️ 角色语音合成失败，已自动降级为纯文字:', ttsErr.message);
-                ttsWarning = ttsErr.message;
+        const segmentsR13 = notebookShare ? parseCommSegmentsR13(rawReply, {charName,splitByDollar:splitNotebook,voiceEnabled:voiceEnabledR13,cleanAIOutput}) : [{kind:voiceEnabledR13 && tts.extractVoiceText(rawReply)?'voice':'text',text:replyText,voiceText:voiceEnabledR13?tts.extractVoiceText(rawReply):''}];
+        let ttsWarning = '', voiceCountR13 = 0;
+        const bubblesR13 = [];
+        for (const seg of segmentsR13) {
+            let savedAudio = '';
+            if(seg.kind==='voice' && getSetting('ttsApiKey','').trim() && voiceCountR13++<3) {
+                try {
+                    const synth = await tts.synthesizeSpeech({text:seg.voiceText||seg.text,baseURL:getSetting('ttsBaseURL',tts.DEFAULT_TTS_BASE_URL),apiKey:getSetting('ttsApiKey',''),groupId:getSetting('ttsGroupId',''),model:getSetting('ttsModel',tts.DEFAULT_TTS_MODEL),voiceId:getSetting('voiceId',tts.DEFAULT_VOICE_ID),speed:getSetting('voiceSpeed','1.0')});
+                    if(synth.audioData) savedAudio=mediaStore.persistMedia(synth.audioData,'tts');
+                } catch(e) {ttsWarning=e.message;console.warn('角色语音合成失败，已降级为文字:',e.message);}
             }
+            bubblesR13.push({text:seg.text,kind:savedAudio?'voice':'text',content:savedAudio?JSON.stringify({__mm:1,text:seg.text,audioData:savedAudio,isVoiceMsg:true}):seg.text});
         }
-
-        const savedReplyAudioUrl = replyAudioData ? mediaStore.persistMedia(replyAudioData, 'tts') : '';
-        const storedAssistantContent = savedReplyAudioUrl
-            ? JSON.stringify({ __mm: 1, text: replyText, audioData: savedReplyAudioUrl, isVoiceMsg: true })
-            : replyText;
+        if(!bubblesR13.length) throw Error('模型没有返回可显示的回复');
+        const storedAssistantContent=bubblesR13[0].content;
+        const replyMsgsR13=[];
 
         const isStaleAfterReset = getMemoryEpoch(charKey) !== reqEpoch;
         let aiMsgId = null;
         if (!isStaleAfterReset) {
-            const aiInfo = vault.getMemoryDb(charKey)
-                .prepare('INSERT INTO chat_messages (char_key, role, content) VALUES (?, ?, ?)')
-                .run(charKey, 'assistant', storedAssistantContent);
-            aiMsgId = aiInfo.lastInsertRowid;
+            const mem = vault.getMemoryDb(charKey);
+            mem.transaction(()=>{const insert=mem.prepare(notebookTurnId?'INSERT INTO chat_messages (char_key,role,content,turn_id) VALUES (?,?,?,?)':'INSERT INTO chat_messages (char_key,role,content) VALUES (?,?,?)');for(const b of bubblesR13){const args=[charKey,'assistant',b.content];if(notebookTurnId)args.push(notebookTurnId);const id=insert.run(...args).lastInsertRowid;replyMsgsR13.push({id,role:'assistant',content:b.content,kind:b.kind,charLen:b.text.length});}})();
+            aiMsgId=replyMsgsR13[0].id;
+            if(notebookShare) res.locals.r11Share.replyId = Number(replyMsgsR13.at(-1).id);
 
             const enrichedUserMemory = extractedMemo
                 ? `${memorySummaryLine}（附记忆画面/语音：${extractedMemo}）`
                 : memorySummaryLine;
-            pushMemory('chat', 'user', enrichedUserMemory, charKey, reqEpoch);
-            pushMemory('chat', 'assistant', replyText, charKey, reqEpoch);
-        }
-
+            const userSaved = pushMemory('chat', 'user', enrichedUserMemory, charKey, reqEpoch, notebookTurnId);
+            const assistantSaved = pushMemory('chat', 'assistant', bubblesR13.map(b=>b.text).join('\n'), charKey, reqEpoch, notebookTurnId);
+            if(notebookShare) diagnosticsR11.update(res,'model_replied',{memorySaved:Boolean(userSaved&&assistantSaved),...(ttsWarning?{ttsWarning:true}:{})});
+        } else if(notebookShare) diagnosticsR11.update(res,'stale',{memorySaved:false});
+        if(res.headersSent||res.destroyed) return;
         res.json({
             success: true, userMsg,
             staleDiscarded: isStaleAfterReset,
             replyMsg: { id: aiMsgId, role: 'assistant', content: storedAssistantContent },
+            replyMsgs: replyMsgsR13,
             ttsWarning,
             memoryCount: getMemoryCount(charKey)
         });
     } catch (error) {
-        res.status(400).json({ success: false, message: error.message });
+        if (notebookShare) diagnosticsR11.update(res,res.locals.r11Share.replyId?'reply_saved':'failed',{error:diagnosticsR11.errorMeta(error)});
+        if (!res.headersSent && !res.destroyed) res.status(400).json({ success: false, message: error.message });
     }
 });
 
@@ -1285,6 +1348,12 @@ app.post('/api/highlights', async (req, res) => {
         const cleanUserNote = String(user_note || '').trim();
         if (!cleanQuote) return res.status(400).json({ success: false, message: '划线内容不能为空' });
 
+        let pdfAnchor;
+        try {
+            pdfAnchor = require('./pdf-anchor').serialize(req.body.pdf_anchor, book_id);
+            if (pdfAnchor && !booksDb.prepare("SELECT id FROM books WHERE id=? AND format='pdf'").get(book_id))
+                throw Error('当前书籍无法保存 PDF 位置');
+        } catch (err) { return res.status(400).json({success:false,message:err.message}); }
         const inkColor = getSetting('inkColor', DEFAULT_INK_COLOR);
         const mode = getSetting('mode', 'standalone');
         const charKey = getActiveCharKey();
@@ -1293,8 +1362,8 @@ app.post('/api/highlights', async (req, res) => {
         const initialStatus = (isShared && isFocusing) ? 'locked' : 'unlocked';
 
         const info = booksDb.prepare(
-            'INSERT INTO highlights (book_id, char_key, text_content, user_note, is_shared, ai_comment, ink_color, status, reader_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        ).run(book_id, charKey, cleanQuote, cleanUserNote, isShared, '', inkColor, initialStatus, isShared ? getSetting('charName','TA') : '');
+            'INSERT INTO highlights (book_id, char_key, text_content, user_note, is_shared, ai_comment, ink_color, status, reader_name, pdf_anchor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        ).run(book_id, charKey, cleanQuote, cleanUserNote, isShared, '', inkColor, initialStatus, isShared ? getSetting('charName','TA') : '', pdfAnchor);
         const highlightId = info.lastInsertRowid;
 
         if (!isShared) {
@@ -1650,9 +1719,10 @@ app.delete('/api/notes/:id', (req, res) => {
 });
 
 // --- 接口 7：📚 独立书架库（data/library/books.db）---
+require('./book-pdf')(app, booksDb);
 app.get('/api/books', (req, res) => {
     const rows = booksDb.prepare(`
-        SELECT b.id, b.title, LENGTH(b.content) as char_count, b.saved_to_shelf, b.created_at,
+        SELECT b.id, b.title, b.format, LENGTH(b.content) as char_count, b.saved_to_shelf, b.created_at,
                (SELECT COUNT(*) FROM highlights h WHERE h.book_id = b.id) as highlight_count
         FROM books b
         WHERE b.saved_to_shelf = 1
@@ -1677,6 +1747,15 @@ app.post('/api/books', (req, res) => {
     const saved = save_to_shelf ? 1 : 0;
     const info = booksDb.prepare('INSERT INTO books (title, content, saved_to_shelf) VALUES (?, ?, ?)').run(title, content, saved);
     res.json({ success: true, book: { id: info.lastInsertRowid, title, content, saved_to_shelf: saved } });
+});
+
+// CLOUDRIFT_READER_R8: rename metadata only, preserving book id and all annotations.
+app.patch('/api/books/:id/title', (req, res) => {
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    if (!title || title.length > 240) return res.status(400).json({ success: false, message: '书名须为 1–240 个字符' });
+    const info = booksDb.prepare('UPDATE books SET title = ? WHERE id = ?').run(title, req.params.id);
+    if (!info.changes) return res.status(404).json({ success: false, message: '未找到该书籍' });
+    res.json({ success: true, title });
 });
 
 app.patch('/api/books/:id/shelf', (req, res) => {
@@ -1768,7 +1847,7 @@ app.post('/api/widgets/:id/observe', async (req, res) => {
         const nowTs = formatLocalTimestamp();
         const capText = (widget.caption || '').trim();
 
-        const systemPrompt = `${promptText}\n\n${presets.getPrompt('widgetObserve', { char: charName, user: userName })}`;
+        const systemPrompt = `${promptText}\n\n${presets.getPrompt('widgetObserve', { char: charName, user: userName })}\n画面 <memo> 可按需要记录至300字，优先保留重要细节，不确定之处不猜测。`;
 
         const userParts = [
             {
@@ -2002,7 +2081,7 @@ app.delete('/api/presets/profiles/:name', (req, res) => {
 
 require('./theater-routes')(app, { worldbooks, db, vault, getSetting, getActiveCharKey, getModelName, createAIClient, renderTemplateVars });
 require('./chat-pro-routes')(app, {
-    db, tts, presets, vault, memoEngine, mediaStore, userScopes, contactPrompt, withBoundOwner, roomKey: () => contactScope.exit(getActiveCharKey),
+    db, tts, presets, vault, memoEngine, mediaStore, notebookStore, userScopes, contactPrompt, withBoundOwner, roomKey: () => contactScope.exit(getActiveCharKey),
     getSetting, saveSetting, getBoolSetting, getActiveCharKey,
     createAIClient, getModelName, getPersonasBlock, getRoomContextSummary,
     getUnifiedMemoryMessages, buildOrderedMessages, cleanAIOutput,

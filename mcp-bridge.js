@@ -8,7 +8,9 @@ const SERVER_INFO = {
     version: '1.0.0'
 };
 
+const notebookMcp = require('./notebook-mcp');
 const TOOL_DEFINITIONS = [
+    ...notebookMcp.definitions,
     {
         name: 'get_study_room_status',
         description: '获取线上陪伴自习室的实时状态，包括当前连线角色、书目、近期待办清单、近期分享划线、相框画面记忆、今日摸鱼次数与待处理事件数。',
@@ -190,6 +192,8 @@ module.exports = function registerMcpBridge(app, ctx) {
 
     // 执行 MCP 工具调用
     function executeToolCall(name, args = {}) {
+        const notebook = notebookMcp.execute(name, args, getActiveCharKey(), ctx.notebookStore);
+        if (notebook) return notebook;
         if (getActiveCharKey() !== ctx.roomKey() && !['get_pending_events','send_study_chat','get_study_room_status','get_character_memo_and_memory'].includes(name))
             throw Error('该操作仅对当前共读角色开放');
         const charKey = getActiveCharKey();

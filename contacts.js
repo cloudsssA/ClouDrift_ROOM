@@ -16,7 +16,11 @@ module.exports = function mountContacts(app, vault, getActiveCharKey, getSetting
         if (!row) return '';
         if (row.head.trimStart().startsWith('{')) {
             const media = vault.getMemoryDb(key).prepare("SELECT CASE WHEN json_valid(content) THEN json_extract(content,'$.__mm') END AS mm, CASE WHEN json_valid(content) THEN substr(json_extract(content,'$.text'),1,200) END AS text, CASE WHEN json_valid(content) THEN length(json_extract(content,'$.imageData')) END AS image FROM chat_messages WHERE id=?").get(row.id);
-            if (media.mm) return media.text || (media.image?'[图片]':'[语音]');
+            if (media.mm) {
+                const share = vault.getMemoryDb(key).prepare("SELECT CASE WHEN json_valid(content) THEN json_extract(content,'$.notebookShare.mode') END AS mode FROM chat_messages WHERE id=?").get(row.id);
+                if (share?.mode) return '[分享了笔记本页]';
+                return media.text || (media.image?'[图片]':'[语音]');
+            }
         }
         return row.head.replace(/\s+/g,' ').trim();
     }

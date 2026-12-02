@@ -294,7 +294,7 @@
 
             .lsvg-skin-trigger {
                 position: absolute;
-                top: 44px;
+                top: 84px;
                 right: 12px;
                 z-index: 9;
                 width: 28px;
@@ -324,7 +324,7 @@
 
             .lsvg-skin-popover {
                 position: absolute;
-                top: 76px;
+                top: 116px;
                 right: 10px;
                 z-index: 25;
                 display: flex;

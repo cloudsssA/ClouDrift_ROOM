@@ -1,0 +1,30 @@
+const test=require('node:test'), assert=require('node:assert/strict');
+const express=require('express'), Database=require('better-sqlite3');
+const {gunzipSync}=require('node:zlib');
+const mount=require('../book-pdf');
+test('原件保留所有页面与字节，支持分段读取和删除，旧书可继续读取',async()=>{
+    const db=new Database(':memory:');
+    db.exec("CREATE TABLE books(id INTEGER PRIMARY KEY,title TEXT,content TEXT,saved_to_shelf INTEGER); INSERT INTO books VALUES(1,'旧书','原文',1)");
+    const app=express();mount(app,db);mount(express(),db);
+    const server=app.listen(0,'127.0.0.1');await require('node:events').once(server,'listening');
+    try {
+        const root='http://127.0.0.1:'+server.address().port+'/api/books';
+        // Pre-generated 225-page PDF with text on its final page.
+        const bytes=gunzipSync(Buffer.from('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','base64'));
+        const status=await fetch(root+'/pdf-status');
+        assert.equal(status.status,200);assert.equal((await status.json()).pdfUpload,true);
+        const upload=b=>fetch(root+'/pdf?title=sample&shelf=0',{method:'POST',headers:{'Content-Type':'application/pdf'},body:b});
+        assert.equal((await upload('invalid')).status,400);
+        const r=await upload(bytes);assert.equal(r.status,201);
+        const {book}=await r.json();assert.equal(book.saved_to_shelf,0);
+        const url=root+'/'+book.id+'/original.pdf';
+        const full=await fetch(url);assert.equal(full.headers.get('content-type'),'application/pdf');
+        const original=Buffer.from(await full.arrayBuffer());assert.deepEqual(original,bytes);
+        const partial=await fetch(url,{headers:{Range:'bytes=4-127'}});
+        assert.equal(partial.status,206);assert.deepEqual(Buffer.from(await partial.arrayBuffer()),bytes.subarray(4,128));
+        assert.equal((await fetch(url,{headers:{Range:'bytes=999999999-'}})).status,416);
+        assert.equal((await fetch(url,{method:'HEAD'})).headers.get('content-length'),String(bytes.length));
+        assert.deepEqual(db.prepare('SELECT content,format FROM books WHERE id=1').get(),{content:'原文',format:'text'});
+        db.prepare('DELETE FROM books WHERE id=?').run(book.id);assert.equal((await fetch(url)).status,404);
+    } finally {server.close();db.close();}
+});

@@ -372,7 +372,7 @@ module.exports = function registerChatProRoutes(app, ctx) {
             }
             parts.push({
                 type: 'text',
-                text: '（系统隐式指令：请在你的自然回复最后，附带一行 <memo>极简客观概括你刚看到的图片或听到的语音内容，不超过35字</memo>，系统会自动剥离它作为你的记忆，不要向用户提及此标签）'
+                text: '（系统隐式指令：请在你的自然回复最后，附带一行 <memo>客观概括你刚看到的图片或听到的语音内容，保留文字、主体和重要细节，不超过300字，不确定之处不猜测</memo>，系统会自动剥离它作为你的记忆，不要向用户提及此标签）'
             });
             currentUserContent = parts;
         }
@@ -1011,3 +1011,5 @@ module.exports = function registerChatProRoutes(app, ctx) {
     });
     console.log('📱 小手机通讯 & Tavily & 跨次元双端联动 & 统一记忆视图已就位');
 };
+module.exports.parseReplyIntoSegments = parseReplyIntoSegments;
+module.exports.ensureTurnSchema = ensureTurnSchema;

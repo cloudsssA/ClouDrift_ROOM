@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+        <title>笔记本 · ClouDrift</title>
+        <link rel="stylesheet" href="./notebook.css?v=r14" />
+        <link
+            rel="stylesheet"
+            href="https://fonts.loli.net/css2?family=Long+Cang&family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@400;500;600&family=ZCOOL+QingKe+HuangYou&display=swap"
+            media="all"
+        />
+    </head>
+    <body>
+        <header class="topbar">
+            <div class="topbar-left">
+                <a href="/" class="brand">ClouDrift</a>
+                <span class="slash" aria-hidden="true">/</span>
+                <button id="back" type="button" class="quiet nav-back">我的笔记本</button>
+            </div>
+            <div class="topbar-right">
+                <output id="status" role="status"></output>
+                <button id="retry" type="button" hidden>重试保存</button>
+                <button id="copy" type="button" hidden>下载本地副本</button>
+                <button id="r12OpenComm" type="button" title="打开通讯" aria-expanded="false" aria-controls="r14Contacts">✉ 通讯</button>
+                <button id="themeToggle" type="button" class="icon-pill" title="切换日夜主题" aria-label="切换日夜主题">
+                    <span class="theme-icon" aria-hidden="true">☀</span>
+                    <span class="theme-label">日间</span>
+                </button>
+            </div>
+        </header>
+
+        <main id="shelf">
+            <div class="heading shelf-heading">
+                <div>
+                    <small>NOTEBOOK COLLECTION</small>
+                    <h1>手账书架<span>Notebook</span></h1>
+                </div>
+                <button id="new" type="button" class="primary">＋ 新建笔记本</button>
+            </div>
+            <div id="books"></div>
+        </main>
+
+        <main id="editor" hidden>
+            <div class="heading compact editor-bar">
+                <div class="book-meta">
+                    <div class="r11-mobile-history" aria-label="编辑历史"><button type="button" id="r11Undo" aria-label="撤销" title="撤销">↶</button><button type="button" id="r11Redo" aria-label="重做" title="重做">↷</button></div>
+                    <span id="bookDot" class="book-dot" aria-hidden="true"></span>
+                    <div class="book-meta-text">
+                        <div class="book-subline">
+                            <small>OPEN NOTEBOOK</small>
+                            <span id="roleBadge" class="role-badge" hidden></span>
+                        </div>
+                        <h1 id="title"></h1>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button id="r10SharePage" type="button" hidden>发给 TA</button>
+                    <button id="settings" type="button">角色绑定与装帧</button>
+                    <button id="png" type="button" class="export-btn">单页 PNG</button>
+                    <button id="pdf" type="button" class="export-btn">整本 PDF</button>
+                </div>
+            </div>
+
+            <div class="workbench" id="workbench">
+                <aside id="tools" class="panel" aria-label="编辑工具">
+                    <div class="panel-head mobile-only">
+                        <strong>画笔与工具</strong>
+                        <button type="button" class="sheet-close" data-close-sheet aria-label="收起面板">完成</button>
+                    </div>
+
+                    <div class="group mode-group" id="modes">
+                        <button type="button" data-mode="select" title="选择与移动 (V)">↖ 选择</button>
+                        <button type="button" data-mode="pen" title="手绘笔刷 (P)">✎ 画笔</button>
+                        <button type="button" data-mode="erase" title="擦除笔迹 (E)">⌫ 橡皮</button>
+                    </div>
+
+                    <div class="group brush-group" id="brushGroup">
+                        <div class="group-title">
+                            <span>笔刷类型</span>
+                            <button id="straightLine" type="button" class="mini-toggle" aria-pressed="false" title="开启后画直线，桌面端也可按住 Shift 画直线">
+                                📏 直线
+                            </button>
+                        </div>
+                        <div id="brushList" class="brush-grid" role="radiogroup" aria-label="笔刷样式"></div>
+                        <p id="brushHint" class="brush-hint"></p>
+
+                        <div class="stroke-preview-wrap" aria-hidden="true">
+                            <svg id="strokePreview" viewBox="0 0 180 34" preserveAspectRatio="none"></svg>
+                        </div>
+
+                        <div class="swatch-row">
+                            <div id="swatches" class="swatches" aria-label="常用墨色"></div>
+                            <label class="color-chip" title="自定义墨色">
+                                <input id="ink" type="color" value="#5c4738" aria-label="自定义墨色" />
+                                <span>自选</span>
+                            </label>
+                        </div>
+
+                        <label class="slider-row">
+                            <span>粗细</span>
+                            <input id="width" type="range" min="1" max="60" value="4" />
+                            <em id="widthVal">4px</em>
+                        </label>
+                        <label class="slider-row">
+                            <span>浓淡</span>
+                            <input id="alpha" type="range" min="5" max="100" value="100" />
+                            <em id="alphaVal">100%</em>
+                        </label>
+                    </div>
+
+                    <div class="group insert-group">
+                        <div class="group-title"><span>拼贴素材</span></div>
+                        <div class="insert-grid">
+                            <button id="text" type="button">＋ 文字</button>
+                            <button id="photo" type="button">＋ 图片</button>
+                            <button id="openStickers" type="button" class="accent-soft">✿ 贴纸盒</button>
+                        </div>
+                        <input type="file" id="file" accept="image/*" hidden />
+                        <select id="stickers" hidden aria-hidden="true"></select>
+                        <button id="sticker" type="button" hidden aria-hidden="true">贴上</button>
+                    </div>
+
+                    <div class="group history-group">
+                        <button id="undo" type="button" title="撤销 (Ctrl+Z)">↶ 撤销</button>
+                        <button id="redo" type="button" title="重做 (Ctrl+Y)">↷ 重做</button>
+                        <button id="fit" type="button" title="重置视图">⤢ 适应纸页</button>
+                    </div>
+                </aside>
+
+                <section class="desk">
+                    <div id="spread" class="book-spread" data-material="linen" data-spine="stitched">
+                        <button id="facing" type="button" aria-label="切换到相邻页" hidden></button>
+                        <div class="spine-crease" aria-hidden="true"></div>
+                        <div id="viewport">
+                            <div id="paper"></div>
+                            <div id="gesturePad" aria-hidden="true"></div>
+                            <button id="zoomPill" type="button" class="zoom-pill" hidden title="点击恢复 100% 居中视图">100% · 复位</button>
+                        </div>
+                    </div>
+
+                    <div class="pager">
+                        <div class="pager-cluster">
+                            <button id="prev" type="button" aria-label="上一页" title="上一页 (←)">‹</button>
+                            <select aria-label="切换页码" id="pages"></select>
+                            <button id="next" type="button" aria-label="下一页" title="下一页 (→)">›</button>
+                        </div>
+                        <div class="pager-cluster zoom-cluster">
+                            <button id="zoomOut" type="button" aria-label="缩小" title="缩小">−</button>
+                            <button id="zoomLabel" type="button" class="zoom-readout" title="重置为 100%">100%</button>
+                            <button id="zoomIn" type="button" aria-label="放大" title="放大">＋</button>
+                        </div>
+                        <div class="pager-cluster page-ops">
+                            <button id="pageLock" type="button" class="lock-page-btn" aria-pressed="false" title="锁定页面缩放与平移，选中素材时可直接双指缩放/旋转素材">🔓 锁页</button>
+                            <button id="addPage" type="button">＋ 新页</button>
+                            <button id="earlier" type="button" title="当前页往前移">前移</button>
+                            <button id="later" type="button" title="当前页往后移">后移</button>
+                            <button id="dropPage" type="button" class="danger-soft">删页</button>
+                        </div>
+                    </div>
+                </section>
+
+                <aside id="inspector" class="panel" aria-label="图层与属性">
+                    <div class="panel-head">
+                        <h2>图层 <span id="layerCount" class="count-pill">0</span></h2>
+                        <button type="button" class="sheet-close mobile-only" data-close-sheet aria-label="收起面板">完成</button>
+                    </div>
+                    <p class="layers-hint">按住 ⋮⋮ 拖动改顺序 · 点击图层可删除</p>
+                    <div id="layers"></div>
+                    <div id="properties" hidden>
+                        <div class="group-title"><span>当前图层调节</span></div>
+                        <label class="slider-row">
+                            <span>透明</span>
+                            <input id="propOpacity" type="range" min="5" max="100" value="100" aria-label="图层透明度" />
+                            <em id="propOpacityVal">100%</em>
+                        </label>
+                        <p id="strokeLockedNote" class="stroke-note" hidden>手绘笔迹已固定在纸面上，无法拖动；可调节透明度、擦除或删除。</p>
+                        <div class="prop-numbers" id="propNumbers">
+                            <label>缩放 <input id="scale" type="number" value="100" min="1" max="500" /> %</label>
+                            <label>角度 <input id="angle" type="number" min="-360" max="360" /> °</label>
+                            <button id="transform" type="button">应用变换</button>
+                        </div>
+                        <div class="prop-actions">
+                            <button id="lock" type="button"></button>
+                            <button id="duplicate" type="button">复制</button>
+                            <button id="up" type="button">上移</button>
+                            <button id="down" type="button">下移</button>
+                            <button id="editText" type="button">编辑文字</button>
+                            <button id="remove" type="button" class="danger-soft">删除</button>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+
+            <!-- 原创 SVG 手账贴纸与全本通用自定义贴纸盒 -->
+            <section id="stickerStudio" class="sticker-studio" aria-label="手账贴纸盒" hidden>
+                <div class="studio-head">
+                    <div>
+                        <strong>✿ 手账贴纸盒</strong>
+                        <span id="studioSub" class="studio-sub">点击贴到纸页 · 支持上传透明底自定义贴纸（所有日记本通用）</span>
+                    </div>
+                    <div class="studio-head-actions">
+                        <button id="uploadStickerBtn" type="button" class="mini-toggle accent-soft" title="上传图片或透明 PNG 作为全本通用贴纸">＋ 上传贴纸</button>
+                        <button id="manageCustomStickers" type="button" class="mini-toggle" hidden>管理</button>
+                        <button id="closeStickers" type="button" class="sheet-close" aria-label="关闭贴纸盒">✕</button>
+                    </div>
+                </div>
+                <input type="file" id="customStickerFile" accept="image/png,image/webp,image/jpeg,image/svg+xml" multiple hidden />
+                <label class="sticker-category-picker"><span>贴纸系列</span><select id="stickerCategory" aria-label="贴纸系列"></select></label>
+                <div id="stickerGrid" class="studio-grid"></div>
+            </section>
+
+            <!-- 选中元素实时悬浮胶囊气泡（边看画面边调透明度/大小/角度/复制/删除，绝不遮挡纸页） -->
+            <div id="capsuleStage" class="capsule-stage" hidden>
+                <div id="capsulePopover" class="capsule-popover" hidden>
+                    <span id="capSliderLabel" class="cap-label">透明度</span>
+                    <input id="capSlider" type="range" min="5" max="100" value="100" aria-label="实时调节滑块" />
+                    <em id="capSliderVal" class="cap-val">100%</em>
+                    <button id="capSliderReset" type="button" class="mini-toggle">重置</button>
+                </div>
+                <div id="quickCapsules" class="quick-capsules" role="toolbar" aria-label="图层快捷调节">
+                    <button type="button" class="cap-pill" data-cap="opacity">💧 <span>100%</span></button>
+                    <button type="button" class="cap-pill" data-cap="scale">⤢ <span>大小</span></button>
+                    <button type="button" class="cap-pill" data-cap="angle">↻ <span>角度</span></button>
+                    <button type="button" class="cap-pill" data-cap="edit" hidden>✎ <span>编辑</span></button>
+                    <button type="button" class="cap-pill" data-cap="duplicate">⧉ <span>复制</span></button>
+                    <button type="button" class="cap-pill" data-cap="lock">🔒 <span>锁定</span></button>
+                    <button type="button" class="cap-pill cap-danger" data-cap="delete">🗑 <span>删除</span></button>
+                    <button type="button" class="cap-pill cap-close" data-cap="done" aria-label="取消选中">✕</button>
+                </div>
+            </div>
+
+            <!-- 移动端底部快捷工具栏 -->
+            <nav id="mobileDock" class="mobile-dock" aria-label="移动端手账工具栏">
+                <button type="button" data-dock="select"><span>↖</span><em>选择</em></button>
+                <button type="button" data-dock="pen"><span>✎</span><em>画笔</em></button>
+                <button type="button" data-dock="erase"><span>⌫</span><em>橡皮</em></button>
+                <button type="button" data-dock="brush"><span>🎨</span><em>笔刷</em></button>
+                <button type="button" data-dock="stickers"><span>✿</span><em>贴纸</em></button>
+                <button type="button" data-dock="text"><span>T</span><em>文字</em></button>
+                <button type="button" data-dock="photo"><span>🖼</span><em>图片</em></button>
+                <button type="button" data-dock="layers"><span>▤</span><em>图层</em></button>
+            </nav>
+            <div id="sheetBackdrop" class="sheet-backdrop" hidden></div>
+        </main>
+
+        <dialog id="r11ShareDialog" class="binding-dialog r11-share-dialog">
+            <form method="dialog">
+                <h2>分享当前页</h2>
+                <p id="r11ShareTarget"></p>
+                <label><input type="radio" name="r11Mode" value="summary" checked> 素材摘要（纯文字 API 可用）</label>
+                <label><input type="radio" name="r11Mode" value="both"> 素材摘要 + 整页图片</label>
+                <label><input type="radio" name="r11Mode" value="image"> 仅整页图片</label>
+                <p class="r11-share-hint">摘要包含文本框、批注、贴纸名称和素材类型，不识别手绘笔迹。图片模式需要支持视觉的 API；MCP 模式暂仅支持摘要。分享将进入所绑定角色的通讯与原有记忆流程。</p>
+                <div class="r11-dialog-actions"><button value="cancel">取消</button><button class="primary" value="send">确认分享</button></div>
+            </form>
+        </dialog>
+        <dialog id="binding" class="binding-dialog">
+            <form id="bindingForm">
+                <div class="dialog-head">
+                    <h2>笔记本装帧与封面定制</h2>
+                    <button type="button" class="sheet-close" data-close aria-label="关闭">✕</button>
+                </div>
+
+                <!-- 实时封面预览台（支持直接拖动/缩放图片构图，所见即所得） -->
+                <div class="preview-stage" aria-label="封面实时预览">
+                    <div class="preview-book-wrap">
+                        <div id="coverPreviewMount" class="preview-mount"></div>
+                        <div class="preview-ledge" aria-hidden="true"></div>
+                        <div id="coverPreviewName" class="preview-nameplate">未命名手账</div>
+                    </div>
+                    <div id="coverCropBar" class="cover-crop-bar" hidden>
+                        <div class="crop-slider-row">
+                            <span>缩放构图</span>
+                            <input id="coverZoom" type="range" min="100" max="260" value="100" aria-label="封面图片缩放" />
+                            <em id="coverZoomVal">100%</em>
+                            <button type="button" id="coverCropReset" class="mini-toggle">复位</button>
+                        </div>
+                        <span class="crop-hint">直接在上方封面拖动移动构图，手机端也支持双指捏合缩放</span>
+                    </div>
+                    <div class="preview-bar">
+                        <span class="preview-tip">书名置身书架铭牌，封面干净不遮画面</span>
+                        <button type="button" id="previewPeek" class="mini-toggle">▶ 试看掀盖</button>
+                    </div>
+                </div>
+
+                <label>书名<input name="name" maxlength="80" required placeholder="写下这本手账的名字" /></label>
+
+                <div class="binding-section">
+                    <div class="group-title"><span>封面外观</span></div>
+                    <div class="cover-color-row">
+                        <div id="coverSwatches" class="cover-swatches" aria-label="常用封面色"></div>
+                        <label class="color-chip" title="自定义封面底色">
+                            <input name="color" type="color" aria-label="封面颜色" />
+                            <span>自选</span>
+                        </label>
+                    </div>
+                    <div class="fields">
+                        <label>材质
+                            <select name="material">
+                                <option value="linen">织物布面</option>
+                                <option value="leather">复古皮革</option>
+                                <option value="paper">棉纸硬封</option>
+                                <option value="velvet">雾面丝绒</option>
+                                <option value="silk">细缎珠光</option>
+                                <option value="kraft">复古牛皮纸</option>
+                                <option value="lacquer">漆面硬壳</option>
+                            </select>
+                        </label>
+                        <label>书脊
+                            <select name="spine">
+                                <option value="stitched">手缝线装</option>
+                                <option value="band">弹力束带</option>
+                                <option value="plain">素面压槽</option>
+                                <option value="raised">欧式凸脊</option>
+                                <option value="double">双线压槽</option>
+                                <option value="cloth">织物包脊</option>
+                                <option value="goldline">细金线脊</option>
+                            </select>
+                        </label>
+                        <label>装帧饰边
+                            <select name="frame">
+                                <option value="none">极简素面</option>
+                                <option value="foil">细烫金框</option>
+                                <option value="corners">黄铜护角</option>
+                                <option value="deboss">盲压凹框</option>
+                                <option value="doublegold">双线香槟金</option>
+                                <option value="botanical">新艺术藤蔓</option>
+                                <option value="artdeco">装饰艺术几何</option>
+                                <option value="gothic">哥特尖拱</option>
+                                <option value="lace">象牙蕾丝</option>
+                                <option value="pearl">细珠链</option>
+                                <option value="postage">邮票齿孔</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="fields">
+                        <label>丝带书签
+                            <select name="ribbon">
+                                <option value="terracotta">陶红丝带</option>
+                                <option value="gold">香槟金</option>
+                                <option value="sage">鼠尾草绿</option>
+                                <option value="navy">午夜蓝</option>
+                                <option value="rose">干枯玫瑰</option>
+                                <option value="none">不放丝带</option>
+                                <option value="ice">冰川蓝缎带</option>
+                                <option value="plum">深梅紫丝带</option>
+                                <option value="pearl">珍珠白书签</option>
+                                <option value="moon">银月吊饰</option>
+                                <option value="key">黄铜钥匙吊饰</option>
+                                <option value="tassel">酒红流苏</option>
+                            </select>
+                        </label>
+                        <label>封面画窗
+                            <select name="coverFit">
+                                <option value="full">全幅满铺</option>
+                                <option value="polaroid">拍立得白框</option>
+                                <option value="arch">法式拱门窗</option>
+                                <option value="oval">复古椭圆窗</option>
+                                <option value="round">圆形徽章窗</option>
+                                <option value="portrait">纵向圆角窗</option>
+                                <option value="landscape">横向画窗</option>
+                                <option value="stamp">邮票画窗</option>
+                                <option value="gothic">哥特尖拱窗</option>
+                                <option value="cameo">双层古典窗</option>
+                            </select>
+                        </label>
+
+                    </div>
+                    <label>封面图片<input name="image" type="file" accept="image/*" /></label>
+                    <label class="check"><input name="clear" type="checkbox" />移除封面图片</label>
+                </div>
+
+                <div class="binding-section">
+                    <div class="group-title">
+                        <span>内页与纸张</span>
+                        <span id="paperTintLabel" class="tint-current-name">象牙奶油</span>
+                    </div>
+                    <div id="paperTintSwatches" class="paper-tint-grid" role="radiogroup" aria-label="选择纸张颜色"></div>
+                    <input type="hidden" name="paperTint" value="ivory" />
+                    <select name="tint" hidden aria-hidden="true">
+                        <option value="ivory">象牙白</option>
+                        <option value="sage">鼠尾草</option>
+                        <option value="mist">雾蓝</option>
+                    </select>
+                    <div class="fields">
+                        <label>纸张版式
+                            <select name="paper">
+                                <option value="dots">点阵</option>
+                                <option value="ruled">横线</option>
+                                <option value="grid">方格</option>
+                                <option value="blank">空白</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="field-head">正文字体 <button type="button" class="inline-link" data-import-font>＋ 导入字体</button></span>
+                            <select name="font"></select>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="binding-section">
+                    <div class="group-title"><span>角色共创权限</span></div>
+                    <div class="fields">
+                        <label>绑定角色<select name="role"></select></label>
+                        <label>访问权限
+                            <select name="access">
+                                <option value="none">不可访问</option>
+                                <option value="read">仅阅读</option>
+                                <option value="write">共同书写</option>
+                            </select>
+                        </label>
+                    </div>
+                    <details>
+                        <summary>角色书写风格</summary>
+                        <div class="fields">
+                            <label>字体<select name="styleFont"></select></label>
+                            <label>字号<input type="number" name="size" min="8" max="120" required /></label>
+                            <label>墨水<input type="color" name="styleInk" /></label>
+                        </div>
+                        <label>签名<input name="signature" maxlength="120" /></label>
+                        <label>专属印章文字<input name="stamp" maxlength="40" /></label>
+                        <label>偏好贴纸<select name="fav"></select></label>
+                        <label>默认书写风格<input name="hand" maxlength="200" /></label>
+                    </details>
+                </div>
+
+                <footer>
+                    <button type="button" data-close>取消</button>
+                    <button class="primary">保存</button>
+                </footer>
+            </form>
+        </dialog>
+
+        <dialog id="writing">
+            <form id="writingForm">
+                <div class="dialog-head">
+                    <h2>写在纸上</h2>
+                    <div class="font-head-actions">
+                        <button type="button" class="mini-toggle accent-soft" data-import-font>＋ 导入字体</button>
+                        <button type="button" id="toggleFontMgr" class="mini-toggle" hidden>已导入</button>
+                        <button type="button" id="r13SyncFonts" class="mini-toggle">同步字体</button>
+                    </div>
+                </div>
+                <div id="customFontList" class="custom-font-list" hidden></div>
+                <textarea name="words" rows="5" maxlength="8000" required placeholder="记下此刻的想法、摘抄或手账随笔…（此处可实时预览字体效果）"></textarea>
+                <div class="fields">
+                    <label>字体<select name="font"></select></label>
+                    <label>字号<input name="size" type="number" min="8" max="120" required /></label>
+                    <label>墨色<input name="color" type="color" /></label>
+                    <label>版式
+                        <select name="card">
+                            <option value="plain">纯文字</option>
+                            <option value="note">胶带便利贴</option>
+                            <option value="quote">引言竖栏</option>
+                            <option value="label">虚线标签卡</option>
+                        </select>
+                    </label>
+                </div>
+                <footer>
+                    <button type="button" data-close>取消</button>
+                    <button class="primary">落笔</button>
+                </footer>
+            </form>
+        </dialog>
+        <input type="file" id="fontFileInput" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden />
+
+        <!-- 单页 / 整本导出保存到本地确认弹窗 -->
+        <dialog id="exportConfirm" class="confirm-dialog">
+            <form method="dialog" id="exportConfirmForm">
+                <div class="export-badge" id="exportBadge">导出确认</div>
+                <h2 id="exportTitle">确认导出并保存到本地？</h2>
+                <div class="export-card">
+                    <div class="export-filename" id="exportFilename"></div>
+                    <div class="export-detail" id="exportDetail"></div>
+                </div>
+                <p class="export-note" id="exportNote"></p>
+                <footer>
+                    <button type="button" id="exportCancel" data-close>暂不保存</button>
+                    <button type="submit" id="exportProceed" class="primary">确认保存到本地</button>
+                </footer>
+            </form>
+        </dialog>
+
+        <section id="r14Contacts" aria-label="通讯联系人" hidden>
+          <header><strong>✉ 通讯</strong><button type="button" id="r12CloseComm" aria-label="关闭联系人">×</button></header>
+          <label>选择联系人<select id="r12Contact" aria-label="联系人"></select></label>
+          <button type="button" id="r14OpenSelected">打开通讯</button>
+          <small id="r12CommStatus" role="status"></small>
+        </section>
+        <iframe id="r13NativeFrame" title="原版通讯窗口" allow="microphone; autoplay"></iframe>
+        <script src="/diagnostics-client-r11.js?v=r12" defer></script>
+        <script type="module" src="./editor.js?v=r15"></script>
+    </body>
+</html>
